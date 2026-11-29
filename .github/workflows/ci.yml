@@ -74,7 +74,7 @@ jobs:
         run: mvn --batch-mode test-compile
 
       - name: Run unit tests
-        run: mvn --batch-mode test
+        run: mvn --batch-mode -Pcoverage test
 
       - name: Upload unit test reports
         if: always()
@@ -117,10 +117,10 @@ jobs:
           path: target/
 
       - name: Compile application and test classes
-        run: mvn --batch-mode test-compile
+        run: mvn --batch-mode -Pcoverage test-compile
 
       - name: Generate code coverage report
-        run: mvn --batch-mode jacoco:report
+        run: mvn --batch-mode -Pcoverage jacoco:report
 
       - name: Upload code coverage report
         if: always()
