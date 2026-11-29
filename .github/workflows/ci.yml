@@ -151,6 +151,7 @@ jobs:
           mvn --batch-mode
           org.owasp:dependency-check-maven:12.1.0:check
           -DfailBuildOnCVSS=7
+          -DnvdApiKeyEnvironmentVariable=NVD_API_KEY
         env:
           NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
 
