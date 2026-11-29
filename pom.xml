@@ -14,7 +14,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.1.2</version>
+        <version>4.2.0</version>
         <relativePath/> <!-- lookup parent from repository -->
     </parent>
 
@@ -23,6 +23,7 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
         <java.version>25</java.version>
+        <maven.compiler.release>25</maven.compiler.release>
         <!-- Dependencies -->
         <springdoc-openapi-webmvc-ui.version>3.2.0</springdoc-openapi-webmvc-ui.version>
         <swagger.annotations.version>2.2.55</swagger.annotations.version>
@@ -31,7 +32,7 @@
         <archunit-junit5.version>1.5.1</archunit-junit5.version>
         <jackson-databind-nullable.version>0.2.13</jackson-databind-nullable.version>
         <msal4j.version>1.26.0</msal4j.version>
-        <spring-cloud.version>2025.1.4</spring-cloud.version>
+        <spring-cloud.version>2026.0.0</spring-cloud.version>
         <!-- Plugins -->
         <fmt-maven-plugin.version>2.29</fmt-maven-plugin.version>
         <jacoco-maven-plugin.version>0.8.16</jacoco-maven-plugin.version>
@@ -61,10 +62,15 @@
         <!-- File Import -->
         <apache-poi.version>5.5.1</apache-poi.version>
         <opencsv.version>5.12.0</opencsv.version>
+        <commons-csv.version>1.14.1</commons-csv.version>
         <!-- Sanitization -->
         <jsoup.version>1.24.1</jsoup.version>
         <!-- Utils -->
         <apache-commons-text.version>1.15.0</apache-commons-text.version>
+      <!-- Kafka -->
+      <spring-kafka.version>3.3.11</spring-kafka.version>
+      <spring-kafka-test.version>3.3.11</spring-kafka-test.version>
+      <spring-integration-kafka.version>6.5.5</spring-integration-kafka.version>
     </properties>
 
     <scm>
@@ -297,7 +303,7 @@
         <!-- Mock server -->
         <dependency>
             <groupId>org.mock-server</groupId>
-            <artifactId>mockserver-netty</artifactId>
+            <artifactId>mockserver-netty-no-dependencies</artifactId>
             <version>${mock-server-version}</version>
             <scope>test</scope>
         </dependency>
@@ -344,6 +350,29 @@
           <groupId>com.opencsv</groupId>
           <artifactId>opencsv</artifactId>
           <version>${opencsv.version}</version>
+        </dependency>
+        <dependency>
+          <groupId>org.apache.commons</groupId>
+          <artifactId>commons-csv</artifactId>
+          <version>${commons-csv.version}</version>
+        </dependency>
+
+        <!-- Kafka Events -->
+        <dependency>
+          <groupId>org.springframework.kafka</groupId>
+          <artifactId>spring-kafka</artifactId>
+          <version>${spring-kafka.version}</version>
+        </dependency>
+        <dependency>
+          <groupId>org.springframework.integration</groupId>
+          <artifactId>spring-integration-kafka</artifactId>
+          <version>${spring-integration-kafka.version}</version>
+        </dependency>
+        <dependency>
+          <groupId>org.springframework.kafka</groupId>
+          <artifactId>spring-kafka-test</artifactId>
+          <version>${spring-kafka-test.version}</version>
+          <scope>test</scope>
         </dependency>
     </dependencies>
 
@@ -396,7 +425,6 @@
                     </execution>
                 </executions>
             </plugin>
-
 
             <!-- Code Formatting -->
             <plugin>

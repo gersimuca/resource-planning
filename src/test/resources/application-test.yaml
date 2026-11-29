@@ -24,7 +24,7 @@ spring:
           jwk-set-uri: http://localhost:8180/auth/realms/ERP/protocol/openid-connect/certs
       client:
         provider:
-          core_calculation:
+          nagerdate:
             token-uri: http://localhost:8082/token
 
 cors:
@@ -49,5 +49,10 @@ feign:
       password: admin
     cdms:
       client-id: cdms
+      username: admin
+      password: admin
+    nagerdate:
+      url: http://localhost:8082
+      client-id: erp
       username: admin
       password: admin
