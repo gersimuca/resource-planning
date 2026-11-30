@@ -1,4 +1,24 @@
 spring:
+  kafka:
+    bootstrap-servers: ${KAFKA_BROKERS:}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      properties:
+        security.protocol: SSL
+        ssl.endpoint.identification.algorithm: ""
+        ssl.truststore.location: ${KAFKA_SSL_TRUSTSTORE_LOCATION:}
+        ssl.truststore.password: ${KAFKA_SSL_TRUSTSTORE_PASSWORD:}
+        ssl.keystore.location: ${KAFKA_SSL_KEYSTORE_LOCATION:}
+        ssl.keystore.password: ${KAFKA_SSL_KEYSTORE_PASSWORD:}
+        ssl.key.password: ${KAFKA_SSL_KEY_PASSWORD:}
+        acks: all
+        retries: 2147483647
+        enable.idempotence: true
+        max.in.flight.requests.per.connection: 5
+        batch.size: 16384
+        linger.ms: 0
+        buffer.memory: 33554432
   security:
     oauth2:
       resourceserver:
@@ -222,3 +242,6 @@ auth:
     # false so works over plain http://localhost. Set true once this runs behind HTTPS --
     # browsers (and curl's cookie jar) silently drop "Secure" cookies sent over plain http.
     cookie-secure: ${SESSION_COOKIE_SECURE:}
+kafka:
+  topic:
+    legs-interface: ${LEGS_INTERFACE_TOPIC:}

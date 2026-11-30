@@ -1,7 +1,6 @@
 name: erp-app
 services:
   init-db:
-    profiles: ["init"]
     image: mcr.microsoft.com/mssql-tools:latest
     container_name: erp-init-db
     volumes:
@@ -14,7 +13,6 @@ services:
         condition: service_healthy
 
   sqlserver:
-    profiles: ["core"]
     image: mcr.microsoft.com/mssql/server:2022-CU14-ubuntu-22.04
     healthcheck:
       test: [ 'CMD-SHELL', '/opt/mssql-tools18/bin/sqlcmd -U sa -P $$MSSQL_SA_PASSWORD -Q "select 1" -C' ]
@@ -27,7 +25,6 @@ services:
       - "1433:1433"
 
   mongodb:
-    profiles: ["core"]
     image: mongo:8.0
     container_name: erp-mongodb
     restart: unless-stopped
@@ -49,7 +46,6 @@ services:
       start_period: 20s
 
   local-erp-sso:
-    profiles: ["auth"]
     container_name: erp-sso
     image: quay.io/keycloak/keycloak:26.7.1
     volumes:
@@ -67,7 +63,6 @@ services:
       timeout: 5s
 
   prometheus:
-    profiles: ["observability"]
     image: prom/prometheus:v3.7.3
     container_name: erp-prometheus
     ports:
@@ -81,7 +76,6 @@ services:
       timeout: 5s
 
   grafana:
-    profiles: ["observability"]
     image: grafana/grafana:12.3.0
     container_name: erp-grafana
     ports:
@@ -102,7 +96,6 @@ services:
       timeout: 5s
 
   sonarqube:
-    profiles: ["dev"]
     image: sonarqube:lts
     container_name: erp-sonarqube
     ports:
@@ -117,7 +110,6 @@ services:
 
 
   elasticsearch:
-    profiles: ["logging"]
     image: docker.elastic.co/elasticsearch/elasticsearch:9.2.1
     container_name: erp-elasticsearch
     environment:
@@ -132,7 +124,6 @@ services:
       timeout: 5s
 
   logstash:
-    profiles: ["logging"]
     image: docker.elastic.co/logstash/logstash:9.2.1
     container_name: erp-logstash
     ports:
@@ -149,7 +140,6 @@ services:
       timeout: 5s
 
   kibana:
-    profiles: ["logging"]
     image: docker.elastic.co/kibana/kibana:9.2.1
     container_name: erp-kibana
     environment:
@@ -165,7 +155,6 @@ services:
       timeout: 5s
 
   zookeeper:
-    profiles: ["messaging"]
     container_name: erp-zookeeper
     image: confluentinc/cp-zookeeper:7.6.6
     environment:
@@ -183,32 +172,43 @@ services:
       timeout: 5s
 
   kafka:
-    profiles: ["messaging"]
     container_name: erp-kafka
     image: confluentinc/cp-kafka:7.6.6
     depends_on:
       - zookeeper
     environment:
+      KAFKA_BROKER_ID: -1
       KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
-      KAFKA_LISTENERS: SASL_PLAINTEXT://0.0.0.0:9092
-      KAFKA_ADVERTISED_LISTENERS: SASL_PLAINTEXT://localhost:9092
-      KAFKA_INTER_BROKER_LISTENER_NAME: SASL_PLAINTEXT
-      KAFKA_SASL_ENABLED_MECHANISMS: PLAIN
-      KAFKA_SASL_MECHANISM_INTER_BROKER_PROTOCOL: PLAIN
-      KAFKA_OPTS: "-Djava.security.auth.login.config=/etc/kafka/kafka_server_jaas.conf"
-      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_LISTENERS: SSL://0.0.0.0:9093
+      KAFKA_ADVERTISED_LISTENERS: SSL://legs-interface-kafka:9093
+      KAFKA_INTER_BROKER_LISTENER_NAME: SSL
+      KAFKA_SSL_KEYSTORE_FILENAME: kafka.keystore.jks
+      KAFKA_SSL_KEYSTORE_CREDENTIALS: kafka-keystore-password
+      KAFKA_SSL_KEY_PASSWORD: kafka-key-password
+      KAFKA_SSL_KEY_CREDENTIALS: kafka-key-password
+      KAFKA_SSL_KEYSTORE_LOCATION: /etc/kafka/secrets
+      KAFKA_SSL_TRUSTSTORE_FILENAME: kafka.truststore.jks
+      KAFKA_SSL_TRUSTSTORE_CREDENTIALS: kafka-truststore-password
+      KAFKA_SSL_TRUSTSTORE_LOCATION: /etc/kafka/secrets
+      KAFKA_SSL_CLIENT_AUTH: required
+      KAFKA_MESSAGE_MAX_BYTES: 5000000
+      KAFKA_REPLICA_FETCH_MAX_BYTES: 5000000
+      KAFKA_LOG4J_ROOT_LOGLEVEL: DEBUG
     volumes:
-      - ./kafka/kafka_server_jaas.conf:/etc/kafka/kafka_server_jaas.conf
+      - ./kafka/certs:/etc/kafka/secrets
     ports:
-      - "9092:9092"
+      - "9093:9093"
     healthcheck:
-      test: [ "CMD-SHELL", "nc -z localhost 9092 || exit 1" ]
+      test: >
+        bash -c "
+          /usr/bin/kafka-broker-api-versions --bootstrap-server localhost:9093 \
+          --command-config /etc/kafka/client.properties || exit 1
+        "
       interval: 10s
       retries: 10
       timeout: 5s
 
   otel-collector:
-    profiles: ["observability"]
     image: otel/opentelemetry-collector-contrib:0.98.0
     container_name: erp-otel-collector
     command: [ "--config=/etc/otelcol/config.yaml" ]
@@ -228,7 +228,6 @@ services:
       timeout: 5s
 
   redis:
-    profiles: ["core"]
     image: redis:7-alpine
     container_name: erp-redis
     command: redis-server /usr/local/etc/redis/redis.conf
