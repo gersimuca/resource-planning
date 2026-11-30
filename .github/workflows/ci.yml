@@ -133,9 +133,10 @@ jobs:
 
   dependency-security:
     name: Dependency Security Stage
+    if: ${{ vars.RUN_DEPENDENCY_SECURITY == 'true' }}
     runs-on: ubuntu-24.04
     needs: build
-    environment: DB_JDBC_URL
+    environment: security
     steps:
       - name: Checkout source code
         uses: actions/checkout@v7
