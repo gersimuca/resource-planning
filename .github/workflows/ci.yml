@@ -135,6 +135,7 @@ jobs:
     name: Dependency Security Stage
     runs-on: ubuntu-24.04
     needs: build
+    environment: DB_JDBC_URL
     steps:
       - name: Checkout source code
         uses: actions/checkout@v7
