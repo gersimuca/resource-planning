@@ -41,7 +41,7 @@
         <maven-scm-plugin.version>2.2.1</maven-scm-plugin.version>
         <properties-maven-plugin.version>1.2.1</properties-maven-plugin.version>
         <openapi-generator-maven-plugin.version>7.28.0</openapi-generator-maven-plugin.version>
-        <mock-server-version>9.4.0</mock-server-version>
+        <mock-server-version>9.4.1</mock-server-version>
         <error-prone-core.version>2.53.0</error-prone-core.version>
         <nullaway.version>0.14.4</nullaway.version>
         <!-- JaCoCo Properties -->
