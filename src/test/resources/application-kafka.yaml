@@ -1,0 +1,23 @@
+spring:
+  jpa:
+    properties:
+      hibernate:
+        show_sql: false
+        format_sql: true
+        jdbc:
+          time_zone: UTC
+  datasource:
+    driver-class-name: org.h2.Driver
+    password:
+    username: sa
+    url: jdbc:h2:mem:test;MODE=Oracle;DATABASE_TO_UPPER=false
+  sql:
+    init:
+      mode: embedded
+      platform: oracle
+
+cors:
+  allowed-origins: http://localhost:4200,http://example.com
+
+sso:
+  client-id: erp

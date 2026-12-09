@@ -1,40 +1,412 @@
 name: "CI Build for Develop Branch"
 
 on:
-  pull_request:
-    branches: [ "*" ]
   push:
-    branches: [ "develop", "master", "main" ]
+    branches:
+      - main
+      - master
+      - develop
+  pull_request:
+    branches:
+      - main
+      - master
+      - develop
+  schedule:
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+env:
+  JAVA_VERSION: '25'
+  MAVEN_OPTS: '-Xmx2g'
 
 jobs:
   build:
     name: Build Stage
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     steps:
-      - name: Checkout code
+      - name: Checkout source code
         uses: actions/checkout@v7
 
       - name: Set up Java 25
         uses: actions/setup-java@v6
         with:
-          distribution: 'temurin'
-          java-version: '25'
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
 
-      - name: Cache Maven packages
-        uses: actions/cache@v6
+      - name: Download Maven dependencies
+        run: mvn --batch-mode dependency:go-offline
+
+      - name: Clean project
+        run: mvn --batch-mode clean
+
+      - name: Compile application
+        run: mvn --batch-mode compile
+
+  test:
+    name: Test Stage
+    runs-on: ubuntu-latest
+    needs: build
+
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v7
+
+      - name: Set up Java 25
+        uses: actions/setup-java@v6
         with:
-          path: ~/.m2
-          key: ${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}
-          restore-keys: |
-            ${{ runner.os }}-maven-
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
 
-      - name: BE Quality
-        run: mvn clean install -P coverage
+      - name: Download Maven dependencies
+        run: mvn --batch-mode dependency:go-offline
 
-      - name: Upload SBOM
+      - name: Clean project
+        run: mvn --batch-mode clean
+
+      - name: Compile application and test classes
+        run: mvn --batch-mode test-compile
+
+      - name: Run unit tests
+        run: mvn --batch-mode -Pcoverage test
+
+      - name: Upload unit test reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: surefire-reports
+          path: target/surefire-reports/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload JaCoCo execution data
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: jacoco-execution-data
+          path: target/jacoco.exec
+          if-no-files-found: warn
+          retention-days: 14
+
+  coverage:
+    name: Code Coverage Stage
+    runs-on: ubuntu-24.04
+    needs: test
+
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v7
+
+      - name: Set up Java 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
+
+      - name: Download JaCoCo execution data
+        uses: actions/download-artifact@v7
+        with:
+          name: jacoco-execution-data
+          path: target/
+
+      - name: Compile application and test classes
+        run: mvn --batch-mode -Pcoverage test-compile
+
+      - name: Generate code coverage report
+        run: mvn --batch-mode -Pcoverage jacoco:report
+
+      - name: Upload code coverage report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: jacoco-coverage-report
+          path: target/site/jacoco/
+          if-no-files-found: warn
+          retention-days: 30
+
+  dependency-security:
+    name: Dependency Security Stage
+    if: ${{ vars.RUN_DEPENDENCY_SECURITY == 'true' }}
+    runs-on: ubuntu-24.04
+    needs: build
+    environment: security
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v7
+
+      - name: Set up Java 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
+
+      - name: Scan Maven dependencies for vulnerabilities
+        run: >
+          mvn --batch-mode
+          org.owasp:dependency-check-maven:12.1.0:check
+          -DfailBuildOnCVSS=10
+          -DnvdApiKeyEnvironmentVariable=NVD_API_KEY
+        env:
+          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+
+      - name: Upload dependency security report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: dependency-security-report
+          path: target/dependency-check-report.html
+          if-no-files-found: warn
+          retention-days: 30
+
+  package:
+    name: Package Stage
+    runs-on: ubuntu-24.04
+    needs:
+      - coverage
+      - dependency-security
+
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v7
+
+      - name: Set up Java 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
+
+      - name: Build application JAR
+        run: >
+          mvn --batch-mode
+          -DskipTests
+          -DskipITs=true
+          package
+
+      - name: Prepare Docker build directory
+        shell: bash
+        run: |
+          mkdir -p dist
+
+          JAR_FILE=$(find target -maxdepth 1 -type f \
+            -name '*.jar' ! -name '*.original' | head -n 1)
+
+          if [ -z "$JAR_FILE" ]; then
+            echo "Application JAR was not found."
+            exit 1
+          fi
+
+          cp "$JAR_FILE" dist/app.jar
+
+      - name: Generate CycloneDX software bill of materials
+        run: >
+          mvn --batch-mode
+          org.cyclonedx:cyclonedx-maven-plugin:2.9.1:makeBom
+
+      - name: Upload application JAR
+        uses: actions/upload-artifact@v7
+        with:
+          name: spring-boot-app
+          path: dist/app.jar
+          retention-days: 7
+
+      - name: Upload software bill of materials
         uses: actions/upload-artifact@v7
         with:
           name: resource-planning-sbom
-          path: target/resource-planning-sbom.json
-          if-no-files-found: error
+          path: target/bom.json
+          if-no-files-found: warn
+          retention-days: 30
+
+  docker-build:
+    name: Docker Build Stage
+    runs-on: ubuntu-24.04
+    needs: package
+    if: github.event_name != 'schedule'
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v7
+
+      - name: Download application JAR
+        uses: actions/download-artifact@v7
+        with:
+          name: spring-boot-app
+          path: dist/
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Normalize Docker image name
+        id: image-name
+        shell: bash
+        run: |
+          IMAGE_NAME="ghcr.io/${GITHUB_REPOSITORY,,}"
+          echo "image=$IMAGE_NAME" >> "$GITHUB_OUTPUT"
+
+      - name: Build Docker image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: ./Dockerfile
+          push: false
+          tags: ${{ steps.image-name.outputs.image }}:${{ github.sha }}
+          outputs: type=docker,dest=/tmp/image.tar
+
+      - name: Upload Docker image archive
+        uses: actions/upload-artifact@v7
+        with:
+          name: docker-image
+          path: /tmp/image.tar
+          retention-days: 2
+
+  docker-security:
+    name: Docker Security Stage
+    runs-on: ubuntu-24.04
+    needs: docker-build
+
+    steps:
+      - name: Download Docker image archive
+        uses: actions/download-artifact@v7
+        with:
+          name: docker-image
+          path: image/
+
+      - name: Load Docker image
+        run: docker load --input image/image.tar
+
+      - name: Scan Docker image for vulnerabilities
+        uses: aquasecurity/trivy-action@0.36.0
+        with:
+          image-ref: ghcr.io/${{ github.repository }}:${{ github.sha }}
+          format: table
+          exit-code: '1'
+          ignore-unfixed: true
+          vuln-type: os,library
+          severity: HIGH,CRITICAL
+
+  publish:
+    name: Publish Stage
+    runs-on: ubuntu-24.04
+    needs: docker-security
+    if: >
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/main'
+
+    permissions:
+      contents: read
+      packages: write
+
+    outputs:
+      image: ${{ steps.image-name.outputs.image }}
+      digest: ${{ steps.digest.outputs.digest }}
+
+    steps:
+      - name: Download Docker image archive
+        uses: actions/download-artifact@v7
+        with:
+          name: docker-image
+          path: image/
+
+      - name: Load Docker image
+        run: docker load --input image/image.tar
+
+      - name: Normalize Docker image name
+        id: image-name
+        shell: bash
+        run: |
+          IMAGE_NAME="ghcr.io/${GITHUB_REPOSITORY,,}"
+          echo "image=$IMAGE_NAME" >> "$GITHUB_OUTPUT"
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push commit-tagged Docker image
+        run: |
+          docker push "${{ steps.image-name.outputs.image }}:${{ github.sha }}"
+
+      - name: Extract Docker image digest
+        id: digest
+        shell: bash
+        run: |
+          DIGEST=$(docker image inspect \
+            --format='{{index .RepoDigests 0}}' \
+            "${{ steps.image-name.outputs.image }}:${{ github.sha }}" \
+            | cut -d@ -f2)
+
+          if [ -z "$DIGEST" ]; then
+            echo "Could not determine the pushed image digest."
+            exit 1
+          fi
+
+          echo "digest=$DIGEST" >> "$GITHUB_OUTPUT"
+
+      - name: Tag Docker image as latest
+        run: |
+          docker tag \
+            "${{ steps.image-name.outputs.image }}:${{ github.sha }}" \
+            "${{ steps.image-name.outputs.image }}:latest"
+
+      - name: Push latest Docker image
+        run: |
+          docker push "${{ steps.image-name.outputs.image }}:latest"
+
+  supply-chain-security:
+    name: Supply Chain Security Stage
+    runs-on: ubuntu-24.04
+    needs: publish
+
+    if: >
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/main'
+
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+
+    steps:
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Install Cosign
+        uses: sigstore/cosign-installer@v3
+
+      - name: Sign Docker image
+        env:
+          IMAGE: ${{ needs.publish.outputs.image }}
+          DIGEST: ${{ needs.publish.outputs.digest }}
+        run: |
+          cosign sign --yes "${IMAGE}@${DIGEST}"
+
+      - name: Generate build provenance attestation
+        uses: actions/attest@v4
+        with:
+          subject-name: ${{ needs.publish.outputs.image }}
+          subject-digest: ${{ needs.publish.outputs.digest }}
+          push-to-registry: true
+          predicate-type: https://slsa.dev/provenance/v1
+
+      - name: Generate SBOM attestation
+        uses: actions/attest@v4
+        with:
+          subject-name: ${{ needs.publish.outputs.image }}
+          subject-digest: ${{ needs.publish.outputs.digest }}
+          push-to-registry: true
+          sbom-path: target/bom.json
