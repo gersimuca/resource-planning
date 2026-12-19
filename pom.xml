@@ -14,7 +14,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.2.0</version>
+        <version>4.2.1</version>
         <relativePath/> <!-- lookup parent from repository -->
     </parent>
 
@@ -24,14 +24,14 @@
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
         <java.version>25</java.version>
         <!-- Dependencies -->
-        <springdoc-openapi-webmvc-ui.version>3.2.1</springdoc-openapi-webmvc-ui.version>
+        <springdoc-openapi-webmvc-ui.version>3.3.0</springdoc-openapi-webmvc-ui.version>
         <swagger.annotations.version>3.0.0</swagger.annotations.version>
         <mapstruct.version>1.6.3</mapstruct.version>
         <hibernate.jpa.modelgen.version>7.4.18.Final</hibernate.jpa.modelgen.version>
         <archunit-junit5.version>1.5.1</archunit-junit5.version>
         <jackson-databind-nullable.version>0.2.13</jackson-databind-nullable.version>
         <msal4j.version>1.26.1</msal4j.version>
-        <spring-cloud.version>2026.0.0</spring-cloud.version>
+        <spring-cloud.version>2026.0.1</spring-cloud.version>
         <!-- Plugins -->
         <fmt-maven-plugin.version>2.29</fmt-maven-plugin.version>
         <jacoco-maven-plugin.version>0.8.16</jacoco-maven-plugin.version>
@@ -42,7 +42,7 @@
         <properties-maven-plugin.version>1.2.1</properties-maven-plugin.version>
         <openapi-generator-maven-plugin.version>7.28.0</openapi-generator-maven-plugin.version>
         <mock-server-version>9.4.1</mock-server-version>
-        <error-prone-core.version>2.53.0</error-prone-core.version>
+        <error-prone-core.version>2.54.0</error-prone-core.version>
         <nullaway.version>0.14.4</nullaway.version>
         <!-- JaCoCo Properties -->
         <jacoco.version>0.8.11</jacoco.version>
@@ -51,7 +51,7 @@
         <sonar.jacoco.reportPath>${project.basedir}/../target/jacoco.exec</sonar.jacoco.reportPath>
         <sonar.language>java</sonar.language>
         <!-- OpenTelemetry Properties -->
-        <opentelemetry-bom.version>1.68.0</opentelemetry-bom.version>
+        <opentelemetry-bom.version>1.69.1</opentelemetry-bom.version>
         <opentelemetry-spring-boot-starter.version>2.34.0</opentelemetry-spring-boot-starter.version>
         <!-- Apache Pekko -->
         <pekko-actor-typed_2.13.version>2.0.0</pekko-actor-typed_2.13.version>
@@ -59,7 +59,7 @@
         <!-- SBOM -->
         <cyclonedx-maven-plugin.version>2.9.3</cyclonedx-maven-plugin.version>
         <!-- File Import -->
-        <apache-poi.version>6.0.0</apache-poi.version>
+        <apache-poi.version>6.0.1</apache-poi.version>
         <opencsv.version>5.12.0</opencsv.version>
         <!-- Sanitization -->
         <jsoup.version>1.24.1</jsoup.version>
